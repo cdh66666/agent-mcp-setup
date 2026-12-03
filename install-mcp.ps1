@@ -54,7 +54,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $cmd = Join-Path $dir 'start-server.cmd'
 @"
 @echo off
-"$node" "$cli" --host 127.0.0.1 --port $PwPort --browser msedge --user-data-dir "$dir\profile" 1>>"$dir\server.log" 2>&1
+"$node" "$cli" --host 127.0.0.1 --port $PwPort --browser msedge --shared-browser-context --user-data-dir "$dir\profile" 1>>"$dir\server.log" 2>&1
 "@ | Set-Content -Encoding ascii $cmd
 $a  = New-ScheduledTaskAction -Execute $cmd
 $tr = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
