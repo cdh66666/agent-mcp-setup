@@ -48,7 +48,18 @@ $tr = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $st = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $p  = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
 Register-ScheduledTask -TaskName playwright-mcp-server -Action $a -Trigger $tr -Settings $st -Principal $p -Force | Out-Null
+# run both servers without a visible console window (conhost --headless)
 foreach ($n in 'windows-mcp-server','playwright-mcp-server') {
+  $task = Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
+  if (-not $task) { continue }
+  $act = $task.Actions[0]
+  if ($act.Execute -notmatch 'conhost') {
+    $inner = '"' + $act.Execute + '"' + $(if ($act.Arguments) { ' ' + $act.Arguments } else { '' })
+    $new = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument ('--headless ' + $inner)
+    Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
+    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match ('windows_mcp serve|playwright.mcp.cli.js') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Set-ScheduledTask -TaskName $n -Action $new | Out-Null
+  }
   if ((Get-ScheduledTask $n).State -ne 'Running') { Start-ScheduledTask -TaskName $n }
 }
 
